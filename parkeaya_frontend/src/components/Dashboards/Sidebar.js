@@ -1,13 +1,14 @@
 import React from 'react';
 import './Sidebar.css';
 
+// ✅ CORREGIR: Cambiar /dashboard/ por /admin-dashboard/
 const menuItems = [
-  { path: '/dashboard/home', icon: 'fas fa-home', label: 'Inicio', color: '#4299e1' },
-  { path: '/dashboard/reservations', icon: 'fas fa-calendar-alt', label: 'Gestión de Reservas', color: '#48bb78' },
-  { path: '/dashboard/users', icon: 'fas fa-users', label: 'Usuarios', color: '#ed8936' },
-  { path: '/dashboard/parking', icon: 'fas fa-parking', label: 'Estacionamientos', color: '#9f7aea' },
-  { path: '/dashboard/payments', icon: 'fas fa-money-bill', label: 'Pagos', color: '#38b2ac' },
-  { path: '/dashboard/violations', icon: 'fas fa-exclamation-triangle', label: 'Infracciones', color: '#f56565' },
+  { path: '/admin-dashboard/home', icon: 'fas fa-home', label: 'Inicio', color: '#4299e1' },
+  { path: '/admin-dashboard/reservations', icon: 'fas fa-calendar-alt', label: 'Gestión de Reservas', color: '#48bb78' },
+  { path: '/admin-dashboard/users', icon: 'fas fa-users', label: 'Usuarios', color: '#ed8936' },
+  { path: '/admin-dashboard/parking', icon: 'fas fa-parking', label: 'Estacionamientos', color: '#9f7aea' },
+  { path: '/admin-dashboard/payments', icon: 'fas fa-money-bill', label: 'Pagos', color: '#38b2ac' },
+  { path: '/admin-dashboard/violations', icon: 'fas fa-exclamation-triangle', label: 'Infracciones', color: '#f56565' },
 ];
 
 function Sidebar({ isOpen, currentPath, onNavigate, stats }) {

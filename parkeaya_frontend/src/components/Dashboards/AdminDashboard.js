@@ -10,7 +10,7 @@ import Payments from '../sections/Payments';
 import Violations from '../sections/Violations';
 import './Dashboard.css';
 
-function Dashboard() {
+function AdminDashboard() {  // ← CAMBIADO de Dashboard a AdminDashboard
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [user, setUser] = useState(null);
   const [globalStats, setGlobalStats] = useState(null);
@@ -20,13 +20,12 @@ function Dashboard() {
 
   const API_BASE = 'http://localhost:8000/api';
 
-  // ✅ CORRECCIÓN: Usar JWT Bearer token
   const getAuthHeaders = () => {
     const token = localStorage.getItem('access_token');
     console.log('🔐 JWT Token encontrado:', token ? 'Sí' : 'No');
     return {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}` // ← JWT usa Bearer
+      'Authorization': `Bearer ${token}`
     };
   };
 
@@ -183,4 +182,4 @@ function Dashboard() {
   );
 }
 
-export default Dashboard;
+export default AdminDashboard; // ← Ahora coincide con el nombre de la función

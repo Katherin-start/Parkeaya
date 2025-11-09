@@ -117,6 +117,7 @@ class CarViewSet(viewsets.ModelViewSet):
 # VISTAS EXISTENTES (NO MODIFICAR)
 # =============================================================================
 
+# En tu views.py - modificar las vistas de login
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
 def admin_login(request):
@@ -126,20 +127,19 @@ def admin_login(request):
     username = request.data.get('username')
     password = request.data.get('password')
     
-    print(f"Intento de login admin: {username}")  # 👈 Para debug
+    print(f"Intento de login admin: {username}")
     
-    # Autenticar usuario
     user = authenticate(username=username, password=password)
     
     if user is not None and user.is_active:
-        # Verificar si es staff/admin
-        if not user.is_staff and not user.is_superuser:
+        # Verificar si es staff/admin o owner
+        if not user.is_staff and not user.is_superuser and user.rol != 'owner':
             return Response(
-                {'error': 'Acceso solo para administradores'}, 
+                {'error': 'Acceso no autorizado'}, 
                 status=status.HTTP_403_FORBIDDEN
             )
         
-        # Generar tokens JWT usando SimpleJWT
+        # Generar tokens JWT
         refresh = RefreshToken.for_user(user)
         
         return Response({
@@ -150,7 +150,9 @@ def admin_login(request):
                 'username': user.username,
                 'email': user.email,
                 'is_staff': user.is_staff,
-                'is_superuser': user.is_superuser
+                'is_superuser': user.is_superuser,
+                'rol': user.rol,  # AGREGAR EL ROL
+                'telefono': user.telefono
             }
         })
     else:
@@ -163,12 +165,12 @@ def admin_login(request):
 @permission_classes([permissions.AllowAny])
 def simple_login(request):
     """
-    Login simple para cualquier usuario (admin o regular)
+    Login simple para cualquier usuario (admin, owner o regular)
     """
     username = request.data.get('username')
     password = request.data.get('password')
     
-    print(f"Intento de login simple: {username}")  # 👈 Para debug
+    print(f"Intento de login simple: {username}")
     
     user = authenticate(username=username, password=password)
     
@@ -183,7 +185,9 @@ def simple_login(request):
                 'username': user.username,
                 'email': user.email,
                 'is_staff': user.is_staff,
-                'is_superuser': user.is_superuser
+                'is_superuser': user.is_superuser,
+                'rol': user.rol,  # AGREGAR EL ROL
+                'telefono': user.telefono
             }
         })
     else:
@@ -191,7 +195,6 @@ def simple_login(request):
             {'error': 'Credenciales inválidas'}, 
             status=status.HTTP_401_UNAUTHORIZED
         )
-
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
 def get_user_profile(request):

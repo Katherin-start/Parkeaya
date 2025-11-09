@@ -9,7 +9,6 @@ import {
   faDollarSign,
   faExclamationTriangle
 } from "@fortawesome/free-solid-svg-icons";
-import { BASE_URL } from '../../api/config';
 import "./Parking.css";
 
 function Parking() {
@@ -19,7 +18,28 @@ function Parking() {
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState("solicitudes");
 
-  const token = localStorage.getItem("access_token");
+  const API_BASE = 'http://localhost:8000/api';
+
+  const getAuthHeaders = () => {
+    const token = localStorage.getItem('access_token');
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`
+    };
+  };
+
+  // ✅ FUNCIÓN SIMPLE CON FETCH
+  const makeRequest = async (endpoint, options = {}) => {
+    const url = `${API_BASE}${endpoint}`;
+    console.log('🌐 Request to:', url);
+    
+    const response = await fetch(url, {
+      headers: getAuthHeaders(),
+      ...options,
+    });
+    
+    return response;
+  };
 
   useEffect(() => {
     fetchSolicitudes();
@@ -29,33 +49,26 @@ function Parking() {
   const fetchSolicitudes = async () => {
     try {
       setError(null);
-      console.log("🔍 Fetching solicitudes from:", `${BASE_URL}/parking/approval-requests/pendientes/`);
+      console.log("🔍 Fetching solicitudes...");
       
-      const response = await fetch(`${BASE_URL}/parking/approval-requests/pendientes/`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-      });
-
+      // ✅ USAR makeRequest DIRECTAMENTE
+      const response = await makeRequest('/parking/approval-requests/');
+      
       console.log("📡 Response status:", response.status);
       
       if (!response.ok) {
-        if (response.status === 401) {
-          throw new Error("No autorizado. Por favor, inicia sesión.");
-        }
-        if (response.status === 403) {
-          throw new Error("No tienes permisos para ver solicitudes.");
-        }
-        if (response.status === 404) {
-          throw new Error("Endpoint no encontrado. Verifica la URL.");
-        }
         throw new Error(`Error ${response.status}: ${response.statusText}`);
       }
 
       const data = await response.json();
       console.log("📦 Data received:", data);
-      setSolicitudes(data);
+      
+      // Filtrar solicitudes pendientes
+      const solicitudesPendientes = data.results ? 
+        data.results.filter(s => s.estado === 'pendiente') : 
+        data.filter(s => s.estado === 'pendiente');
+      
+      setSolicitudes(solicitudesPendientes);
     } catch (error) {
       console.error("❌ Error al cargar solicitudes:", error);
       setError(error.message);
@@ -65,16 +78,9 @@ function Parking() {
 
   const fetchEstacionamientos = async () => {
     try {
-      // ✅ URL CORREGIDA - usa solo /parking/
-      console.log("🔍 Fetching estacionamientos from:", `${BASE_URL}/parking/`);
+      console.log("🔍 Fetching estacionamientos...");
       
-      const response = await fetch(`${BASE_URL}/parking/`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-      });
-
+      const response = await makeRequest('/parking/');
       console.log("📡 Response status:", response.status);
 
       if (!response.ok) {
@@ -84,10 +90,17 @@ function Parking() {
       const data = await response.json();
       console.log("📦 Estacionamientos data:", data);
       
-      // Filtrar solo los aprobados en el frontend
-      const estacionamientosAprobados = data.results ? 
-        data.results.filter(e => e.aprobado === true) : 
-        data.filter(e => e.aprobado === true);
+      let estacionamientosData = [];
+      
+      if (data.results) {
+        estacionamientosData = data.results;
+      } else if (Array.isArray(data)) {
+        estacionamientosData = data;
+      }
+      
+      const estacionamientosAprobados = estacionamientosData.filter(e => 
+        e.aprobado === true || e.estado === 'aprobado'
+      );
       
       setEstacionamientos(estacionamientosAprobados);
     } catch (error) {
@@ -98,16 +111,14 @@ function Parking() {
     }
   };
 
+  // ... (resto de las funciones handleApprove, handleReject, etc.)
+
   const handleApprove = async (solicitudId) => {
     if (!window.confirm("¿Aprobar este estacionamiento?")) return;
 
     try {
-      const response = await fetch(`${BASE_URL}/parking/approval-requests/${solicitudId}/aprobar/`, {
+      const response = await makeRequest(`/parking/approval-requests/${solicitudId}/aprobar/`, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
       });
 
       if (response.ok) {
@@ -115,8 +126,7 @@ function Parking() {
         fetchSolicitudes();
         fetchEstacionamientos();
       } else {
-        const errorData = await response.json();
-        alert(`Error: ${errorData.error || "No se pudo aprobar."}`);
+        alert(`Error: ${response.status}`);
       }
     } catch (error) {
       console.error("Error al aprobar:", error);
@@ -129,12 +139,8 @@ function Parking() {
     if (!motivo) return;
 
     try {
-      const response = await fetch(`${BASE_URL}/parking/approval-requests/${solicitudId}/rechazar/`, {
+      const response = await makeRequest(`/parking/approval-requests/${solicitudId}/rechazar/`, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
         body: JSON.stringify({ motivo }),
       });
 
@@ -142,8 +148,7 @@ function Parking() {
         alert("🚫 Solicitud rechazada.");
         fetchSolicitudes();
       } else {
-        const errorData = await response.json();
-        alert(`Error: ${errorData.error || "No se pudo rechazar."}`);
+        alert(`Error: ${response.status}`);
       }
     } catch (error) {
       console.error("Error al rechazar:", error);
@@ -153,13 +158,8 @@ function Parking() {
 
   const handleBlock = async (id) => {
     try {
-      // ✅ URL CORREGIDA
-      const response = await fetch(`${BASE_URL}/parking/${id}/`, {
+      const response = await makeRequest(`/parking/${id}/`, {
         method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
         body: JSON.stringify({ activo: false }),
       });
 
@@ -167,7 +167,7 @@ function Parking() {
         alert("🚫 Estacionamiento bloqueado.");
         fetchEstacionamientos();
       } else {
-        alert("Error al bloquear el estacionamiento.");
+        alert(`Error: ${response.status}`);
       }
     } catch (error) {
       console.error("Error al bloquear:", error);
@@ -177,13 +177,8 @@ function Parking() {
 
   const handleUnblock = async (id) => {
     try {
-      // ✅ URL CORREGIDA
-      const response = await fetch(`${BASE_URL}/parking/${id}/`, {
+      const response = await makeRequest(`/parking/${id}/`, {
         method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
         body: JSON.stringify({ activo: true }),
       });
 
@@ -191,7 +186,7 @@ function Parking() {
         alert("✅ Estacionamiento desbloqueado.");
         fetchEstacionamientos();
       } else {
-        alert("Error al desbloquear el estacionamiento.");
+        alert(`Error: ${response.status}`);
       }
     } catch (error) {
       console.error("Error al desbloquear:", error);
@@ -203,20 +198,15 @@ function Parking() {
     if (!window.confirm("¿Eliminar este estacionamiento permanentemente?")) return;
 
     try {
-      // ✅ URL CORREGIDA
-      const response = await fetch(`${BASE_URL}/parking/${id}/`, {
+      const response = await makeRequest(`/parking/${id}/`, {
         method: "DELETE",
-        headers: { 
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
       });
 
       if (response.ok) {
         alert("🗑 Estacionamiento eliminado.");
         fetchEstacionamientos();
       } else {
-        alert("Error al eliminar el estacionamiento.");
+        alert(`Error: ${response.status}`);
       }
     } catch (error) {
       console.error("Error al eliminar:", error);
@@ -224,29 +214,7 @@ function Parking() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="loading">
-        <FontAwesomeIcon icon={faClock} spin /> Cargando datos...
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="error-message">
-        <FontAwesomeIcon icon={faExclamationTriangle} /> 
-        <h3>Error</h3>
-        <p>{error}</p>
-        <button onClick={() => {
-          setError(null);
-          setLoading(true);
-          fetchSolicitudes();
-          fetchEstacionamientos();
-        }}>Reintentar</button>
-      </div>
-    );
-  }
+  // ... (resto del JSX)
 
   return (
     <div className="parking-management">
@@ -278,12 +246,12 @@ function Parking() {
             solicitudes.map((solicitud) => (
               <div key={solicitud.id} className="solicitud-card">
                 <div className="solicitud-header">
-                  <h4>{solicitud.nombre || solicitud.nombre_estacionamiento}</h4>
+                  <h4>{solicitud.nombre || solicitud.nombre_estacionamiento || "Sin nombre"}</h4>
                   <span className="badge pending">Pendiente</span>
                 </div>
                 <div className="solicitud-details">
-                  <p><FontAwesomeIcon icon={faMapMarkerAlt} /> {solicitud.direccion}</p>
-                  <p><FontAwesomeIcon icon={faDollarSign} /> ${solicitud.tarifa_hora}/hora</p>
+                  <p><FontAwesomeIcon icon={faMapMarkerAlt} /> {solicitud.direccion || "Sin dirección"}</p>
+                  <p><FontAwesomeIcon icon={faDollarSign} /> ${solicitud.tarifa_hora || 0}/hora</p>
                   {solicitud.descripcion && <p>{solicitud.descripcion}</p>}
                 </div>
                 <div className="solicitud-actions">

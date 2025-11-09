@@ -1,83 +1,53 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext'; // Ajusta la ruta según tu estructura
 import './login.css';
 
-function Login() {
-  const [formData, setFormData] = useState({
-    username: '',
-    password: ''
-  });
+const Login = () => {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
-  };
+  const [isLoading, setIsLoading] = useState(false);
+  const navigate = useNavigate();
+  const { login } = useAuth(); // Usa el contexto de autenticación
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
     setError('');
-
-    // Limpiar localStorage antes del login
-    localStorage.clear();
-    console.log('🔄 localStorage limpiado');
+    setIsLoading(true);
 
     try {
-      console.log('🔐 Intentando login con JWT...');
-      console.log('URL:', 'http://127.0.0.1:8000/api/users/admin-login/');
-      console.log('Credenciales:', { username: formData.username, password: '***' });
+      // Usa la función login del AuthContext
+      const result = await login(username, password, true); // true para admin-login
+      
+      console.log('🔍 DEBUG LOGIN - Resultado:', result);
 
-      const response = await fetch('http://127.0.0.1:8000/api/users/admin-login/', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(formData),
-      });
-
-      console.log('📡 Response status:', response.status);
-
-      const data = await response.json();
-      console.log('📦 Response data COMPLETA:', data);
-
-      if (response.ok) {
-        // ✅ JWT: El token viene en data.access
-        const token = data.access;
+      if (result.success) {
+        // El AuthContext ya guardó el token y user en localStorage y estado
+        console.log('✅ Login exitoso:', result.user);
         
-        console.log('🔑 JWT Token encontrado:', token);
-        console.log('👤 User data:', data.user);
-        
-        if (token) {
-          // Guardar JWT token
-          localStorage.setItem('access_token', token);
-          localStorage.setItem('refresh_token', data.refresh || '');
-          localStorage.setItem('user', JSON.stringify(data.user));
-          
-          // VERIFICAR QUE SE GUARDÓ
-          console.log('💾 Verificando localStorage:');
-          console.log('  access_token:', localStorage.getItem('access_token'));
-          console.log('  user:', localStorage.getItem('user'));
-          
-          console.log('✅ Login exitoso con JWT, redirigiendo...');
-          window.location.href = '/dashboard';
+        // ✅ LÓGICA CORREGIDA - Priorizar is_superuser/is_staff
+        if (result.user.is_superuser || result.user.is_staff) {
+          console.log('➡️ Redirigiendo a ADMIN dashboard');
+          navigate('/admin-dashboard');
+        } else if (result.user.rol === 'owner') {
+          console.log('➡️ Redirigiendo a OWNER dashboard');
+          navigate('/owner-dashboard');
+        } else if (result.user.rol === 'admin') {
+          console.log('➡️ Redirigiendo a ADMIN dashboard');
+          navigate('/admin-dashboard');
         } else {
-          const errorMsg = 'No se recibió token JWT en la respuesta';
-          setError(errorMsg);
-          console.error('❌', errorMsg);
+          console.log('➡️ Redirigiendo por defecto');
+          navigate('/');
         }
       } else {
-        const errorMsg = data.error || data.detail || `Error ${response.status} en el login`;
-        setError(errorMsg);
-        console.error('❌ Error en login:', errorMsg);
+        setError(result.error || 'Error en el login');
       }
     } catch (error) {
-      console.error('💥 Error de conexión:', error);
-      setError('Error de conexión con el servidor.');
+      setError('Error de conexión con el servidor');
+      console.error('❌ Error en login:', error);
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   };
 
@@ -85,55 +55,61 @@ function Login() {
     <div className="login-container">
       <div className="login-card">
         <div className="brand-header">
-          <h1 className="brand-name">Parkea Ya</h1>
-          <p className="brand-tagline">Gestión de Estacionamientos</p>
+          <div className="brand-name">PARKEAYA</div>
+          <div className="brand-tagline">Sistema de Gestión de Estacionamientos</div>
         </div>
         
         <div className="login-form">
-          <h2>Panel de Administración</h2>
-          <p className="welcome-text">Bienvenido</p>
+          <h2>Iniciar Sesión</h2>
+          <p className="welcome-text">Ingresa a tu panel de administración</p>
           
           <form onSubmit={handleSubmit}>
+            {error && <div className="error-message">{error}</div>}
+            
             <div className="form-group">
               <label htmlFor="username">Usuario</label>
               <input
-                type="text"
                 id="username"
-                name="username"
-                value={formData.username}
-                onChange={handleChange}
-                required
+                type="text"
                 placeholder="Ingresa tu usuario"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                required
+                disabled={isLoading}
               />
             </div>
             
             <div className="form-group">
               <label htmlFor="password">Contraseña</label>
               <input
-                type="password"
                 id="password"
-                name="password"
-                value={formData.password}
-                onChange={handleChange}
-                required
+                type="password"
                 placeholder="Ingresa tu contraseña"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                disabled={isLoading}
               />
             </div>
-            
-            {error && <div className="error-message">{error}</div>}
             
             <button 
               type="submit" 
               className="login-btn"
-              disabled={loading}
+              disabled={isLoading}
             >
-              {loading ? 'Ingresando...' : 'Acceder'}
+              {isLoading ? 'Ingresando...' : 'Ingresar al Sistema'}
             </button>
           </form>
+          
+          <div className="admin-note">
+            <p>
+              <strong>Acceso administrativo</strong> - Sistema de gestión para administradores y propietarios de estacionamientos
+            </p>
+          </div>
         </div>
       </div>
     </div>
   );
-}
+};
 
 export default Login;
